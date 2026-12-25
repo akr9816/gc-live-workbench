@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>GC Live Catalysis Workbench</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <img src="./icons/icon.svg" alt="GC Live" class="brand-icon" />
+      <div>
+        <h1>GC Live Catalysis Workbench</h1>
+        <div class="brand-meta">
+          <span id="mode-badge" class="badge badge-info">階段一：離線 PWA</span>
+          <span id="autosave-status" class="meta-text">本機自動暫存就緒</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="topbar-controls">
+      <div class="control-group">
+        <label for="run-select">實驗草稿</label>
+        <select id="run-select"></select>
+        <button id="btn-new-run" class="btn btn-secondary btn-sm" type="button">新增</button>
+        <button id="btn-delete-run" class="btn btn-ghost btn-sm" type="button" title="刪除此草稿">刪除</button>
+      </div>
+
+      <div class="control-group">
+        <label for="calib-select">校正檔</label>
+        <select id="calib-select"></select>
+        <button id="btn-open-calib" class="btn btn-secondary btn-sm" type="button">管理</button>
+      </div>
+
+      <div class="control-group">
+        <button id="btn-import-xlsx" class="btn btn-secondary btn-sm" type="button">匯入 .xlsx</button>
+        <input id="input-import-xlsx" type="file" accept=".xlsx" hidden />
+        <button id="btn-open-settings" class="btn btn-secondary btn-sm" type="button">設定 / 後端模式</button>
+        <button id="btn-install-pwa" class="btn btn-primary btn-sm" type="button" hidden>安裝 App</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Column: Setup & Rapid Point Entry -->
+    <section class="panel-left">
+      <!-- A1 Catalyst & Feed -->
+      <details class="card" open>
+        <summary class="card-header">
+          <span>A1. 觸媒與進料條件</span>
+          <span id="feed-summary-pill" class="pill">GHSV 13200 mL/g/h</span>
+        </summary>
+        <div class="card-body">
+          <div class="form-grid-2">
+            <div class="field">
+              <label for="sample-name">樣品代碼 (Sample Name)</label>
+              <input id="sample-name" type="text" placeholder="例如 Cu_Catalyst_01" />
+            </div>
+            <div class="field">
+              <label for="run-date">實驗日期 (YYYY-MM-DD)</label>
+              <input id="run-date" type="date" />
+            </div>
+          </div>
+          <div class="form-grid-4">
+            <div class="field">
+              <label for="m-cat">m_cat (mg)</label>
+              <input id="m-cat" type="number" step="0.1" min="0.1" value="100" />
+            </div>
+            <div class="field">
+              <label for="h2-flow">H2 (sccm)</label>
+              <input id="h2-flow" type="number" step="0.1" min="0" value="15" />
+            </div>
+            <div class="field">
+              <label for="co2-flow">CO2 (sccm)</label>
+              <input id="co2-flow" type="number" step="0.1" min="0" value="5" />
+            </div>
+            <div class="field">
+              <label for="n2-flow">N2 (sccm)</label>
+              <input id="n2-flow" type="number" step="0.1" min="0" value="2" />
+            </div>
+          </div>
+          <div class="metrics-inline" id="feed-metrics-bar">
+            <span>總流量: <strong id="m-total-flow">22.00</strong> sccm</span>
+            <span>H2:CO2 = <strong id="m-h2-co2">3.00</strong></span>
+            <span>F_CO2,in: <strong id="m-f-co2-in">204.37</strong> umol/min</span>
+            <span>F_N2,in: <strong id="m-f-n2-in">81.75</strong> umol/min</span>
+          </div>
+        </div>
+      </details>
+
+      <!-- A3 Room-Temp Bypass Blank -->
+      <details class="card" open>
+        <summary class="card-header">
+          <span>A3. 室溫 Bypass 空白（1–3 針）</span>
+          <span id="bypass-status-pill" class="pill pill-warn">尚未填寫</span>
+        </summary>
+        <div class="card-body">
+          <table class="mini-table">
+            <thead>
+              <tr>
+                <th>針次</th>
+                <th>TCD A_N2</th>
+                <th>TCD A_CO2</th>
+                <th>FID A_CH4</th>
+                <th>CO2/N2</th>
+              </tr>
+            </thead>
+            <tbody id="bypass-tbody">
+              <tr data-bypass-idx="0">
+                <td>Bypass 1</td>
+                <td><input type="number" step="any" data-bfield="a_n2" placeholder="A_N2" /></td>
+                <td><input type="number" step="any" data-bfield="a_co2" placeholder="A_CO2" /></td>
+                <td><input type="number" step="any" data-bfield="a_ch4" placeholder="0" /></td>
+                <td class="num" data-bratio="co2">-</td>
+              </tr>
+              <tr data-bypass-idx="1">
+                <td>Bypass 2</td>
+                <td><input type="number" step="any" data-bfield="a_n2" placeholder="A_N2" /></td>
+                <td><input type="number" step="any" data-bfield="a_co2" placeholder="A_CO2" /></td>
+                <td><input type="number" step="any" data-bfield="a_ch4" placeholder="0" /></td>
+                <td class="num" data-bratio="co2">-</td>
+              </tr>
+              <tr data-bypass-idx="2">
+                <td>Bypass 3</td>
+                <td><input type="number" step="any" data-bfield="a_n2" placeholder="A_N2" /></td>
+                <td><input type="number" step="any" data-bfield="a_co2" placeholder="A_CO2" /></td>
+                <td><input type="number" step="any" data-bfield="a_ch4" placeholder="0" /></td>
+                <td class="num" data-bratio="co2">-</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="metrics-inline" id="bypass-avg-bar">
+            <span>Avg A_N2: <strong id="b-avg-n2">-</strong></span>
+            <span>Avg CO2/N2: <strong id="b-avg-co2-n2">-</strong></span>
+            <span>Avg CH4/N2: <strong id="b-avg-ch4-n2">0.00000</strong></span>
+          </div>
+        </div>
+      </details>
+
+      <!-- B. Point Input Card -->
+      <div class="card card-accent">
+        <div class="card-header">
+          <span id="point-form-title">B. 新增溫度點積分面積</span>
+          <div class="header-actions">
+            <button id="btn-load-demo" class="btn btn-ghost btn-xs" type="button" title="載入一組測試用合成數據預覽圖表">載入示範數據</button>
+            <button id="btn-cancel-edit" class="btn btn-ghost btn-xs" type="button" hidden>取消編輯</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <!-- Agilent Clipboard Parser Box -->
+          <details class="sub-box" id="agilent-paste-box">
+            <summary>剪貼簿貼上 Agilent GC 報告／5 欄數值自動解析</summary>
+            <div class="sub-box-body">
+              <textarea
+                id="agilent-raw-text"
+                rows="4"
+                placeholder="直接貼上 Agilent ChemStation 報告（Signal 1 TCD + Signal 2 FID）、命名峰清單或 5 欄數值 (N2 CO2 CO CH4 MeOH)..."
+              ></textarea>
+              <div class="inline-actions">
+                <button id="btn-parse-agilent" class="btn btn-secondary btn-sm" type="button">解析報告</button>
+                <button id="btn-clear-agilent" class="btn btn-ghost btn-sm" type="button">清除</button>
+                <label class="checkbox-inline">
+                  <input id="chk-save-rt" type="checkbox" checked />
+                  <span>指派峰時自動記憶 RT 窗口 (±0.15 min)</span>
+                </label>
+              </div>
+              <div id="agilent-parse-result" class="parse-result" hidden></div>
+            </div>
+          </details>
+
+          <form id="point-form" autocomplete="off">
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="pt-temp">溫度 Temp (°C)</label>
+                <input id="pt-temp" type="number" step="0.1" placeholder="例如 240" data-enter-next="pt-tos" />
+              </div>
+              <div class="field">
+                <label for="pt-tos">TOS (min)</label>
+                <input id="pt-tos" type="number" step="0.1" placeholder="選填" data-enter-next="pt-note" />
+              </div>
+              <div class="field">
+                <label for="pt-note">備註 Note</label>
+                <input id="pt-note" type="text" placeholder="例如 240C_1" data-enter-next="pt-an2" />
+              </div>
+            </div>
+
+            <div class="channel-divider">Front TCD（ShinCarbon）</div>
+            <div class="form-grid-3">
+              <div class="field">
+                <label for="pt-an2">TCD A_N2 *</label>
+                <input id="pt-an2" type="number" step="any" required placeholder="必填" data-enter-next="pt-aco2" />
+              </div>
+              <div class="field">
+                <label for="pt-aco2">TCD A_CO2 *</label>
+                <input id="pt-aco2" type="number" step="any" required placeholder="必填" data-enter-next="pt-aco" />
+              </div>
+              <div class="field">
+                <label for="pt-aco">TCD A_CO</label>
+                <input id="pt-aco" type="number" step="any" placeholder="0" data-enter-next="pt-ach4" />
+              </div>
+            </div>
+
+            <div class="channel-divider">Back FID（DB-WAX）</div>
+            <div class="form-grid-2">
+              <div class="field">
+                <label for="pt-ach4">FID A_CH4</label>
+                <input id="pt-ach4" type="number" step="any" placeholder="0" data-enter-next="pt-ameoh" />
+              </div>
+              <div class="field">
+                <label for="pt-ameoh">FID A_MeOH</label>
+                <input id="pt-ameoh" type="number" step="any" placeholder="0" data-enter-submit="true" />
+              </div>
+            </div>
+
+            <div class="form-submit-row">
+              <button id="btn-submit-point" class="btn btn-primary btn-block" type="submit">
+                新增溫度點並即時更新圖表 (Enter)
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: KPIs, Charts, Table, Export -->
+    <section class="panel-right">
+      <!-- Latest Point KPI Strip -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">最新點 X_CO2 (差減)</div>
+          <div class="kpi-value" id="kpi-x-diff">-</div>
+          <div class="kpi-sub" id="kpi-x-sum">加總法: -</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">S_MeOH 選擇率</div>
+          <div class="kpi-value kpi-blue" id="kpi-s-meoh">-</div>
+          <div class="kpi-sub" id="kpi-s-others">CO: - | CH4: -</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">MeOH STY</div>
+          <div class="kpi-value kpi-green" id="kpi-sty">-</div>
+          <div class="kpi-sub">mg / g_cat / h</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">碳平衡 CB (%)</div>
+          <div class="kpi-value" id="kpi-cb">-</div>
+          <div class="kpi-sub" id="kpi-n2-drift">N2 飄移: -</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">即時 QC 狀態</div>
+          <div class="kpi-value" id="kpi-qc">-</div>
+          <div class="kpi-sub" id="kpi-pt-count">總計 0 點</div>
+        </div>
+      </div>
+
+      <!-- QC Warning Alert Banner -->
+      <div id="qc-alert-banner" class="alert-banner" hidden></div>
+
+      <!-- Interactive Dual Charts -->
+      <div class="card">
+        <div class="card-header chart-toolbar">
+          <div class="toolbar-left">
+            <span>即時催化趨勢雙圖</span>
+            <select id="chart-x-mode" class="select-compact" aria-label="橫軸切換">
+              <option value="temp">橫軸：反應溫度 (°C)</option>
+              <option value="tos">橫軸：時間 TOS (min)</option>
+              <option value="index">橫軸：進樣序號</option>
+            </select>
+            <label class="checkbox-inline">
+              <input id="chk-show-xsum" type="checkbox" />
+              <span>疊加 X_CO2_sum 虛線</span>
+            </label>
+          </div>
+          <div class="toolbar-right">
+            <button id="btn-dl-c1-png" class="btn btn-ghost btn-xs" type="button">圖1 PNG</button>
+            <button id="btn-dl-c1-svg" class="btn btn-ghost btn-xs" type="button">圖1 SVG</button>
+            <button id="btn-dl-c2-png" class="btn btn-ghost btn-xs" type="button">圖2 PNG</button>
+            <button id="btn-dl-c2-svg" class="btn btn-ghost btn-xs" type="button">圖2 SVG</button>
+          </div>
+        </div>
+        <div class="charts-grid">
+          <div id="chart-activity" class="chart-box"></div>
+          <div id="chart-sty-qc" class="chart-box"></div>
+        </div>
+      </div>
+
+      <!-- Results Table -->
+      <div class="card">
+        <div class="card-header">
+          <span>各溫度點定量與 QC 明細表</span>
+          <span class="meta-text">點擊列右側可原地修改、調序或刪除</span>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Note</th>
+                <th>T (°C)</th>
+                <th>TOS</th>
+                <th>X_diff (%)</th>
+                <th>X_sum (%)</th>
+                <th>S_MeOH (%)</th>
+                <th>S_CO (%)</th>
+                <th>S_CH4 (%)</th>
+                <th>STY</th>
+                <th>CB (%)</th>
+                <th>N2 Drift</th>
+                <th>QC</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="results-tbody">
+              <tr>
+                <td colspan="14" class="empty-cell">尚未輸入任何溫度點</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Export Panel -->
+      <div class="card">
+        <div class="card-header">
+          <span>實驗檔匯出與專案同步</span>
+          <span id="folder-bind-status" class="pill">標準瀏覽器下載模式</span>
+        </div>
+        <div class="card-body">
+          <div class="export-row">
+            <div class="export-checks">
+              <label class="checkbox-inline"><input id="exp-xlsx" type="checkbox" checked /><span>Excel（GC_Run_Template_Lite 活公式）</span></label>
+              <label class="checkbox-inline"><input id="exp-csv" type="checkbox" checked /><span>Origin CSV（16 欄）</span></label>
+              <label class="checkbox-inline"><input id="exp-md" type="checkbox" checked /><span>Markdown QC 報告</span></label>
+            </div>
+            <div class="export-extra">
+              <input id="exp-suffix" type="text" class="input-compact" placeholder="版本後綴（選填，如 v2）" />
+              <label class="checkbox-inline" title="勾選時 Excel 改存 02_Analysis/GC_Live，預設存 01_RawData/GC 並強制防覆寫">
+                <input id="exp-excel-analysis" type="checkbox" />
+                <span>Excel 改存 02_Analysis</span>
+              </label>
+            </div>
+          </div>
+          <div class="export-actions">
+            <button id="btn-export-bundle" class="btn btn-primary" type="button">一鍵匯出實驗包</button>
+            <button id="btn-bind-folder" class="btn btn-secondary" type="button">綁定本機專案資料夾</button>
+            <button id="btn-unbind-folder" class="btn btn-ghost" type="button" hidden>解除綁定</button>
+            <button id="btn-export-draft-json" class="btn btn-ghost" type="button">備份草稿 (.json)</button>
+            <button id="btn-import-draft-json" class="btn btn-ghost" type="button">還原草稿 (.json)</button>
+            <input id="input-import-draft" type="file" accept=".json" hidden />
+          </div>
+          <div id="export-feedback" class="feedback-msg" hidden></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Calibration Manager -->
+  <dialog id="modal-calib" class="modal">
+    <div class="modal-header">
+      <h2>多組校正檔管理（Origin-Slope f0）</h2>
+      <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-calib">關閉</button>
+    </div>
+    <div class="modal-body">
+      <div class="inline-actions" style="margin-bottom: 12px;">
+        <button id="btn-import-calib-json" class="btn btn-secondary btn-sm" type="button">匯入校正檔 (.json)</button>
+        <input id="input-import-calib" type="file" accept=".json" hidden />
+        <button id="btn-export-calib-json" class="btn btn-secondary btn-sm" type="button">匯出目前校正檔 (.json)</button>
+        <button id="btn-clone-calib" class="btn btn-primary btn-sm" type="button">複製目前校正檔為新版本</button>
+      </div>
+      <div id="calib-list-container" class="calib-list"></div>
+
+      <form id="calib-form" class="sub-box-body" style="margin-top: 12px; border-top: 1px solid #e2e8f0; padding-top: 12px;">
+        <h3>新增／編輯自訂校正檔（基準 2026-12-01 唯讀鎖定）</h3>
+        <div class="form-grid-3">
+          <div class="field">
+            <label for="cal-id">Calibration ID *</label>
+            <input id="cal-id" type="text" required placeholder="例如 2027-01-15" />
+          </div>
+          <div class="field">
+            <label for="cal-vm">V_m (mL/mol)</label>
+            <input id="cal-vm" type="number" step="0.1" value="24465" required />
+          </div>
+          <div class="field">
+            <label for="cal-inst">儀器備註</label>
+            <input id="cal-inst" type="text" value="Agilent 6890 Dual-Channel" />
+          </div>
+        </div>
+        <div class="form-grid-4">
+          <div class="field">
+            <label for="cal-f0-co2">f0_CO2 (TCD) *</label>
+            <input id="cal-f0-co2" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="cal-f0-co">f0_CO (TCD) *</label>
+            <input id="cal-f0-co" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="cal-f0-ch4">f0_CH4 (FID) *</label>
+            <input id="cal-f0-ch4" type="number" step="any" required />
+          </div>
+          <div class="field">
+            <label for="cal-f0-meoh">f0_MeOH (FID) *</label>
+            <input id="cal-f0-meoh" type="number" step="any" required />
+          </div>
+        </div>
+        <div class="inline-actions">
+          <button class="btn btn-primary btn-sm" type="submit">儲存新校正檔</button>
+          <span id="calib-feedback" class="meta-text"></span>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Modal: Settings & Phase 2 Backend Upgrade -->
+  <dialog id="modal-settings" class="modal">
+    <div class="modal-header">
+      <h2>系統設定：RT 窗口與階段二後端模式</h2>
+      <button class="btn btn-ghost btn-sm" type="button" data-close-modal="modal-settings">關閉</button>
+    </div>
+    <div class="modal-body">
+      <section class="settings-section">
+        <h3>1. 執行架構模式（階段一 PWA / 階段二 Python 後端預留介面）</h3>
+        <p class="meta-text">
+          階段一完全在瀏覽器離線運行；未來啟動本機 FastAPI 後端（方案 A）後，可直接切換至此模式自動讀寫實驗室目錄與輸出 Matplotlib 600 DPI 圖檔。
+        </p>
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="adapter-mode-select">執行模式</label>
+            <select id="adapter-mode-select">
+              <option value="browser_local">階段一：純前端離線 PWA（BrowserLocalAdapter）</option>
+              <option value="python_api">階段二：本機 Python FastAPI 後端（PythonApiAdapter）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="adapter-api-url">Python 後端 API URL</label>
+            <input id="adapter-api-url" type="url" value="http://127.0.0.1:8765" />
+          </div>
+        </div>
+        <div class="inline-actions">
+          <button id="btn-test-backend" class="btn btn-secondary btn-sm" type="button">測試後端連線 (/api/health)</button>
+          <button id="btn-save-adapter-mode" class="btn btn-primary btn-sm" type="button">套用執行模式</button>
+          <span id="backend-status-msg" class="meta-text"></span>
+        </div>
+      </section>
+
+      <section class="settings-section">
+        <h3>2. Agilent GC 各物種滯留時間（RT）窗口設定</h3>
+        <p class="meta-text">設定完成後，貼上不含物種名稱的 Agilent ChemStation 報告時即可全自動對應面積。</p>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>物種</th>
+              <th>通道</th>
+              <th>RT (min)</th>
+              <th>容許誤差 (±min)</th>
+            </tr>
+          </thead>
+          <tbody id="rt-profile-tbody"></tbody>
+        </table>
+        <div class="inline-actions" style="margin-top: 8px;">
+          <button id="btn-save-rt-profile" class="btn btn-primary btn-sm" type="button">儲存 RT 設定</button>
+          <button id="btn-export-rt-profile" class="btn btn-secondary btn-sm" type="button">匯出 rt_profiles.json</button>
+          <button id="btn-import-rt-profile" class="btn btn-secondary btn-sm" type="button">匯入 rt_profiles.json</button>
+          <input id="input-import-rt" type="file" accept=".json" hidden />
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <!-- Vendored Offline Libraries -->
+  <script src="./vendor/plotly-basic.min.js"></script>
+  <script src="./vendor/exceljs.min.js"></script>
+
+  <!-- Embedded Sanitized Assets -->
+  <script src="./assets/defaultCalibration.js"></script>
+  <script src="./assets/excelTemplateB64.js"></script>
+
+  <!-- Core Modules (UMD, works on file://, localhost, and GitHub Pages) -->
+  <script src="./js/calcEngine.js"></script>
+  <script src="./js/agilentParser.js"></script>
+  <script src="./js/exportEngine.js"></script>
+  <script src="./js/chartRenderer.js"></script>
+  <script src="./js/adapters/interface.js"></script>
+  <script src="./js/adapters/browserLocalAdapter.js"></script>
+  <script src="./js/adapters/pythonApiAdapter.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
