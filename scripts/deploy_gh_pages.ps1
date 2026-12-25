@@ -8,7 +8,11 @@ $RepoRoot = Split-Path -Path $PSScriptRoot -Parent
 
 Push-Location $RepoRoot
 try {
-    git branch -D gh-pages 2>$null | Out-Null
+    $ErrorActionPreference = "Continue"
+    git show-ref --verify --quiet refs/heads/gh-pages
+    if ($LASTEXITCODE -eq 0) {
+        git branch -D gh-pages | Out-Null
+    }
     git subtree split --prefix=src -b gh-pages
     if ($LASTEXITCODE -ne 0) { throw "git subtree split failed" }
     git push $Remote gh-pages:gh-pages --force

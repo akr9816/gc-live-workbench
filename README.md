@@ -24,7 +24,7 @@
 gc_live_pwa/
 ├── README.md                              # 專案說明、啟動與測試方式
 ├── start_pwa_server.bat                   # Windows 一鍵本機靜態伺服器（零安裝）
-├── .github/workflows/deploy-pages.yml     # GitHub Pages 自動部署工作流
+├── scripts/deploy_gh_pages.ps1            # GitHub Pages 一鍵發布腳本（將 src/ 推播至 gh-pages）
 ├── src/                                   # 靜態 PWA 原始碼與離線內嵌套件
 │   ├── index.html
 │   ├── manifest.json
