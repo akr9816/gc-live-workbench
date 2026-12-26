@@ -128,7 +128,7 @@
     const f0_co2 = getFactor(calib, "CO2", 1.0836732478389015);
     const f0_co = getFactor(calib, "CO", 1.0380609214827436);
     const f0_ch4 = getFactor(calib, "CH4", 0.0981958604480682);
-    const f0_meoh = getFactor(calib, "CH3OH", 0.07974729251755812);
+    const f0_meoh = getFactor(calib, "CH3OH", 0.15949458503511624);
 
     const points = Array.isArray(run && run.points) ? run.points : [];
     const evaluatedRows = [];

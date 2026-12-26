@@ -1,4 +1,4 @@
-const CACHE_NAME = "gc-live-pwa-v1.0.0";
+const CACHE_NAME = "gc-live-pwa-v1.0.1";
 
 const PRECACHE_URLS = [
   "./",

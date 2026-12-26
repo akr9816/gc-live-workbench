@@ -273,7 +273,7 @@
         CO2: { channel: "Front TCD", f_0: CalcEngine.toNumber(cellScalar(ws.getCell("I6"))) || 1.083673 },
         CO: { channel: "Front TCD", f_0: CalcEngine.toNumber(cellScalar(ws.getCell("I7"))) || 1.038061 },
         CH4: { channel: "Back FID", f_0: CalcEngine.toNumber(cellScalar(ws.getCell("I8"))) || 0.098196 },
-        CH3OH: { channel: "Back FID", f_0: CalcEngine.toNumber(cellScalar(ws.getCell("I9"))) || 0.079747 },
+        CH3OH: { channel: "Back FID", f_0: CalcEngine.toNumber(cellScalar(ws.getCell("I9"))) || 0.159495 },
       },
     };
 
