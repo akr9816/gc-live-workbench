@@ -23,8 +23,11 @@
 ```text
 gc_live_pwa/
 ├── README.md                              # 專案說明、啟動與測試方式
+├── CHANGELOG.md                           # 語意化版本迭代紀錄
+├── AGENTS.md                              # 開發與發布檢查規範（去敏公開版）
 ├── start_pwa_server.bat                   # Windows 一鍵本機靜態伺服器（零安裝）
-├── scripts/deploy_gh_pages.ps1            # GitHub Pages 一鍵發布腳本（將 src/ 推播至 gh-pages）
+├── scripts/check_release.mjs              # 發布前檢查（4 處版本一致、去敏掃描、單元測試）
+├── scripts/deploy_gh_pages.ps1            # GitHub Pages 一鍵發布腳本（內含發布前檢查卡關）
 ├── src/                                   # 靜態 PWA 原始碼與離線內嵌套件
 │   ├── index.html
 │   ├── manifest.json
@@ -67,11 +70,14 @@ gc_live_pwa/
 
 ---
 
-## 四、 自動化測試
+## 四、 自動化測試與發布前檢查
 
 ```powershell
 # 執行 Node.js 單元與匯出測試（Node 18+ 內建 test runner，免安裝套件）
 node --test tests/*.test.js
+
+# 執行完整發布前檢查（版本一致核對 + 去敏掃描 + 單元測試）
+node scripts/check_release.mjs
 ```
 
-詳細操作指南請參閱 [docs/user_guide.md](./docs/user_guide.md)；階段二 Python FastAPI 後端升級介面契約請參閱 [docs/backend_upgrade_contract.md](./docs/backend_upgrade_contract.md)。
+版本迭代歷史請參閱 [CHANGELOG.md](./CHANGELOG.md)；開發與發布規範請參閱 [AGENTS.md](./AGENTS.md)；詳細操作指南請參閱 [docs/user_guide.md](./docs/user_guide.md)；階段二 Python FastAPI 後端升級介面契約請參閱 [docs/backend_upgrade_contract.md](./docs/backend_upgrade_contract.md)。

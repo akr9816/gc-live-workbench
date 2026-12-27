@@ -23,8 +23,8 @@ if ([string]::IsNullOrWhiteSpace($TargetDir)) {
 
 New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
 
-# Mirror static runtime files without .git so cloud drives never corrupt Git metadata
-$items = @("src", "scripts", "docs", "README.md", "start_pwa_server.bat")
+# Mirror static runtime files without .git (and without public AGENTS.md) so cloud drives stay clean
+$items = @("src", "scripts", "docs", "README.md", "CHANGELOG.md", "start_pwa_server.bat")
 foreach ($item in $items) {
     $srcPath = Join-Path $RepoRoot $item
     $dstPath = Join-Path $TargetDir $item
