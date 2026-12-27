@@ -643,20 +643,35 @@
     const mdFilename = `${baseName}_gc_report.md`;
     const targets = opts.targets || { xlsx: true, csv: true, md: true };
 
-    const existingExports = await this.listFiles(
-      `'${escapeDriveQuery(folders.exportsId)}' in parents and trashed=false`
+    const existingSubfolders = await this.listFiles(
+      `mimeType='${FOLDER_MIME}' and trashed=false and name='${escapeDriveQuery(
+        baseName
+      )}' and '${escapeDriveQuery(folders.exportsId)}' in parents`
     );
+    let bundleFolderId = existingSubfolders.length > 0 ? existingSubfolders[0].id : null;
+
     const existingMap = new Map();
-    existingExports.forEach(function (f) {
-      existingMap.set(f.name, f);
-    });
+    if (bundleFolderId) {
+      const existingExports = await this.listFiles(
+        `'${escapeDriveQuery(bundleFolderId)}' in parents and trashed=false`
+      );
+      existingExports.forEach(function (f) {
+        existingMap.set(f.name, f);
+      });
+    }
+
+    const bundlePath = `${this.rootFolderName}/exports/${baseName}`;
 
     if (targets.xlsx && existingMap.has(excelFilename)) {
       const err = new Error(
-        `防覆寫保護：Google Drive ${this.rootFolderName}/exports/${excelFilename} 已存在。請於「版本後綴」填入 v2 等標記再匯出，避免覆寫既定實驗紀錄。`
+        `防覆寫保護：Google Drive ${bundlePath}/${excelFilename} 已存在。請於「版本後綴」填入 v2 等標記再匯出，避免覆寫既定實驗紀錄。`
       );
       err.code = "FILE_EXISTS_PROTECTED";
       throw err;
+    }
+
+    if (!bundleFolderId && (targets.xlsx || targets.csv || targets.md)) {
+      bundleFolderId = await this.findOrCreateFolder(baseName, folders.exportsId, null);
     }
 
     const uploadedFiles = [];
@@ -664,43 +679,44 @@
     if (targets.xlsx) {
       const excelBytes = await ExportEngine.buildExcelBuffer(runObj, calibObj, calcResult);
       await this.upsertFile(
-        folders.exportsId,
+        bundleFolderId,
         excelFilename,
         excelBytes,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         null
       );
-      uploadedFiles.push(`${this.rootFolderName}/exports/${excelFilename}`);
+      uploadedFiles.push(`${bundlePath}/${excelFilename}`);
     }
 
     if (targets.csv) {
       const csvText = ExportEngine.buildOriginCsv(calcResult);
       const exCsv = existingMap.get(csvFilename);
       await this.upsertFile(
-        folders.exportsId,
+        bundleFolderId,
         csvFilename,
         csvText,
         "text/csv",
         exCsv ? exCsv.id : null
       );
-      uploadedFiles.push(`${this.rootFolderName}/exports/${csvFilename}`);
+      uploadedFiles.push(`${bundlePath}/${csvFilename}`);
     }
 
     if (targets.md) {
       const mdText = ExportEngine.buildMarkdownReport(runObj, calibObj, calcResult);
       const exMd = existingMap.get(mdFilename);
       await this.upsertFile(
-        folders.exportsId,
+        bundleFolderId,
         mdFilename,
         mdText,
         "text/markdown",
         exMd ? exMd.id : null
       );
-      uploadedFiles.push(`${this.rootFolderName}/exports/${mdFilename}`);
+      uploadedFiles.push(`${bundlePath}/${mdFilename}`);
     }
 
     return {
       destination: "google_drive",
+      folder: bundlePath,
       files: uploadedFiles,
     };
   };

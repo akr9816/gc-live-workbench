@@ -1173,10 +1173,13 @@
           },
           versionSuffix: $("exp-suffix").value.trim(),
         });
-        fb.textContent = `已匯出至 Google Drive：${(result.files || []).join("、")}`;
+        const shortNames = (result.files || []).map(function (p) {
+          return String(p).split("/").pop();
+        });
+        fb.textContent = `已打包匯出至 Google Drive（${result.folder}/）：${shortNames.join("、")}`;
         fb.hidden = false;
-        renderGDriveStatus(`成品已匯出至 ${result.files.join("、")}`);
-        showToast("已匯出實驗包至 Google Drive");
+        renderGDriveStatus(`成品已匯出至 ${result.folder}/（${shortNames.length} 個檔案）`);
+        showToast("已匯出實驗包至 Google Drive 專屬資料夾");
       } catch (err) {
         fb.textContent = err.message;
         fb.className = "feedback-msg error";

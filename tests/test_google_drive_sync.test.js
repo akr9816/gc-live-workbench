@@ -184,7 +184,7 @@ test("pushAll and pullAll sync runs, custom calibrations, RT profile, and preser
   assert.ok(pullConflict.runsToSave[0].run_id.includes("_conflict_"));
 });
 
-test("exportBundleToDrive uploads Excel/CSV/MD and blocks overwriting existing .xlsx", async () => {
+test("exportBundleToDrive packages Excel/CSV/MD into per-run subfolder and blocks overwriting existing .xlsx", async () => {
   const srv = createMockDriveServer();
   const client = new GoogleDriveSyncClient({
     fetchImpl: srv.mockFetch,
@@ -207,8 +207,30 @@ test("exportBundleToDrive uploads Excel/CSV/MD and blocks overwriting existing .
     targets: { xlsx: true, csv: true, md: true },
   });
   assert.equal(res1.destination, "google_drive");
+  assert.equal(res1.folder, "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat");
   assert.equal(res1.files.length, 3);
-  assert.ok(res1.files[0].endsWith("GC_Live_Sync/exports/2026-12-27_DriveExport_Cat.xlsx"));
+  assert.equal(
+    res1.files[0],
+    "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat/2026-12-27_DriveExport_Cat.xlsx"
+  );
+  assert.equal(
+    res1.files[1],
+    "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat/2026-12-27_DriveExport_Cat_gc_origin.csv"
+  );
+  assert.equal(
+    res1.files[2],
+    "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat/2026-12-27_DriveExport_Cat_gc_report.md"
+  );
+
+  // Verify the subfolder exists under exports and all 3 files share its parent id
+  const allRecs = Array.from(srv.files.values());
+  const exportsFolder = allRecs.find((f) => f.name === "exports");
+  const runFolder = allRecs.find(
+    (f) => f.name === "2026-12-27_DriveExport_Cat" && f.parents.includes(exportsFolder.id)
+  );
+  assert.ok(runFolder, "Expected per-run subfolder under exports/");
+  const bundledFiles = allRecs.filter((f) => f.parents.includes(runFolder.id));
+  assert.equal(bundledFiles.length, 3);
 
   // Second export with same filename must be blocked by overwrite guard
   await assert.rejects(
@@ -220,11 +242,15 @@ test("exportBundleToDrive uploads Excel/CSV/MD and blocks overwriting existing .
     (err) => err && err.code === "FILE_EXISTS_PROTECTED"
   );
 
-  // Export with versionSuffix v2 succeeds
+  // Export with versionSuffix v2 creates its own dedicated v2 subfolder
   const res2 = await client.exportBundleToDrive(run, DefaultCalib, calc, {
     targets: { xlsx: true, csv: false, md: false },
     versionSuffix: "v2",
   });
+  assert.equal(res2.folder, "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat_v2");
   assert.equal(res2.files.length, 1);
-  assert.ok(res2.files[0].endsWith("2026-12-27_DriveExport_Cat_v2.xlsx"));
+  assert.equal(
+    res2.files[0],
+    "GC_Live_Sync/exports/2026-12-27_DriveExport_Cat_v2/2026-12-27_DriveExport_Cat_v2.xlsx"
+  );
 });
