@@ -15,7 +15,14 @@
    - 桌面 Chrome / Edge 可點選 `綁定本機專案資料夾`，選定目標課題根目錄後一鍵直存 `.xlsx`（`01_RawData/GC/`，防覆寫保護）、Origin CSV 與 Markdown 報告（`02_Analysis/GC_Live/`）。
    - 手機或未綁定資料夾時，點擊 `一鍵匯出實驗包` 即自動由瀏覽器下載對應檔案。
 
-## 二、 手機安裝為離線 PWA
+## 二、 Google Drive 跨裝置手動同步（`GC_Live_Sync`）
+
+1. **登入授權**：點擊頁面頂部同步列的「`登入 Google`」，以加入 Google Cloud 測試白名單之個人 Gmail 完成最小權限（`drive.file`）授權。
+2. **上傳至雲端**：於手機或實驗室電腦完成輸入後，點擊「`上傳至雲端`」，將所有實驗草稿（`runs/`）、自訂校正檔（`config/calibrations.json`）與 Agilent RT 窗口（`config/rt_profiles.json`）寫入您個人 Google Drive 的 `GC_Live_Sync/` 資料夾。
+3. **從雲端拉取**：切換至另一台裝置開啟網頁並點「`從雲端拉取`」，即可同步所有草稿與設定；若兩台裝置皆修改了同一筆實驗，系統會自動另存 `_cloud_conflict` 副本，絕不覆蓋遺失點位。
+4. **雲端匯出成品**：點擊底部「`匯出至 Google Drive (exports)`」，直接將保留活公式的 `.xlsx`（防覆寫保護）、16 欄 Origin CSV 與 Markdown 報告上傳至 `GC_Live_Sync/exports/`，電腦端 Google Drive 桌面版會自動同步為本機實體檔案。
+
+## 三、 手機安裝為離線 PWA
 
 - **iOS Safari**：開啟 GitHub Pages 網址 -> 點擊底部「分享」->「加入主畫面」。
 - **Android Chrome / Desktop Edge & Chrome**：開啟網址後點擊頂部列「安裝 App」按鈕或瀏覽器網址列右側安裝圖示。

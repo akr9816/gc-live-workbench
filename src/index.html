@@ -48,6 +48,20 @@
     </div>
   </header>
 
+  <!-- Manual Google Drive Sync Bar -->
+  <div class="sync-bar" id="gdrive-sync-bar">
+    <div class="sync-bar-left">
+      <span id="gdrive-status-pill" class="pill">Google Drive：未登入</span>
+      <span id="gdrive-sync-msg" class="meta-text">手動同步至雲端資料夾 GC_Live_Sync（實驗中無背景請求）</span>
+    </div>
+    <div class="sync-bar-actions">
+      <button id="btn-gdrive-signin" class="btn btn-primary btn-xs" type="button">登入 Google</button>
+      <button id="btn-gdrive-push" class="btn btn-secondary btn-xs" type="button">上傳至雲端</button>
+      <button id="btn-gdrive-pull" class="btn btn-secondary btn-xs" type="button">從雲端拉取</button>
+      <button id="btn-gdrive-signout" class="btn btn-ghost btn-xs" type="button" hidden>登出</button>
+    </div>
+  </div>
+
   <main class="workspace">
     <!-- Left Column: Setup & Rapid Point Entry -->
     <section class="panel-left">
@@ -349,6 +363,7 @@
           </div>
           <div class="export-actions">
             <button id="btn-export-bundle" class="btn btn-primary" type="button">一鍵匯出實驗包</button>
+            <button id="btn-export-gdrive" class="btn btn-secondary" type="button">匯出至 Google Drive (exports)</button>
             <button id="btn-bind-folder" class="btn btn-secondary" type="button">綁定本機專案資料夾</button>
             <button id="btn-unbind-folder" class="btn btn-ghost" type="button" hidden>解除綁定</button>
             <button id="btn-export-draft-json" class="btn btn-ghost" type="button">備份草稿 (.json)</button>
@@ -471,6 +486,20 @@
           <input id="input-import-rt" type="file" accept=".json" hidden />
         </div>
       </section>
+
+      <section class="settings-section">
+        <h3>3. Google Drive 手動同步設定（drive.file 最小權限）</h3>
+        <p class="meta-text">僅使用公開 Web OAuth Client ID（不含 client_secret），同步目錄為您個人 Google Drive 內的 <code>GC_Live_Sync</code>。</p>
+        <div class="field" style="margin-bottom: 8px;">
+          <label for="gdrive-client-id">Google OAuth Web Client ID</label>
+          <input id="gdrive-client-id" type="text" placeholder="xxxx.apps.googleusercontent.com" />
+        </div>
+        <div class="inline-actions">
+          <button id="btn-save-gdrive-cfg" class="btn btn-primary btn-sm" type="button">儲存 Client ID</button>
+          <button id="btn-reset-gdrive-cfg" class="btn btn-ghost btn-sm" type="button">還原內建預設</button>
+          <span id="gdrive-cfg-msg" class="meta-text"></span>
+        </div>
+      </section>
     </div>
   </dialog>
 
@@ -483,12 +512,14 @@
   <!-- Embedded Sanitized Assets -->
   <script src="./assets/defaultCalibration.js"></script>
   <script src="./assets/excelTemplateB64.js"></script>
+  <script src="./assets/googleDriveConfig.js"></script>
 
   <!-- Core Modules (UMD, works on file://, localhost, and GitHub Pages) -->
   <script src="./js/calcEngine.js"></script>
   <script src="./js/agilentParser.js"></script>
   <script src="./js/exportEngine.js"></script>
   <script src="./js/chartRenderer.js"></script>
+  <script src="./js/googleDriveSync.js"></script>
   <script src="./js/adapters/interface.js"></script>
   <script src="./js/adapters/browserLocalAdapter.js"></script>
   <script src="./js/adapters/pythonApiAdapter.js"></script>

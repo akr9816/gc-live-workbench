@@ -109,6 +109,26 @@ body {
   color: #94a3b8;
 }
 
+/* Google Drive Manual Sync Bar */
+.sync-bar {
+  background: #ffffff;
+  border-bottom: 1px solid var(--border-soft);
+  padding: 7px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.sync-bar-left,
+.sync-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 /* Main Grid */
 .workspace {
   display: grid;

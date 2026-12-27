@@ -1,4 +1,4 @@
-const CACHE_NAME = "gc-live-pwa-v1.0.1";
+const CACHE_NAME = "gc-live-pwa-v1.1.0";
 
 const PRECACHE_URLS = [
   "./",
@@ -12,10 +12,12 @@ const PRECACHE_URLS = [
   "./vendor/exceljs.min.js",
   "./assets/defaultCalibration.js",
   "./assets/excelTemplateB64.js",
+  "./assets/googleDriveConfig.js",
   "./js/calcEngine.js",
   "./js/agilentParser.js",
   "./js/exportEngine.js",
   "./js/chartRenderer.js",
+  "./js/googleDriveSync.js",
   "./js/adapters/interface.js",
   "./js/adapters/browserLocalAdapter.js",
   "./js/adapters/pythonApiAdapter.js",
