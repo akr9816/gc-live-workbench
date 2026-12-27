@@ -14,7 +14,7 @@
 5. **100% 相容既有工作流匯出與安全防護**：
    - 純前端透過離線內嵌 `ExcelJS` 產出保留完整活公式與格式之 `GC_Run_Template_Lite.xlsx`，同步支援 Origin 16 欄 CSV 與 Markdown QC 報告。
    - 桌面 Chrome / Edge 可透過 File System Access API 綁定本機專案資料夾直存，於 `01_RawData/GC/` 強制防覆寫保護；手機瀏覽器自動降級為標準下載。
-   - 所有實驗數據僅存於使用者瀏覽器本機，零資料上傳遠端伺服器。
+   - 支援選配 Google Drive API 最小權限（`drive.file`）手動跨裝置同步至個人雲端 `GC_Live_Sync/`（含 `runs/`、`config/`、`exports/`、雙端 `_cloud_conflict` 衝突副本與雲端 `.xlsx` 防覆寫保護）；未登入時所有資料僅存於瀏覽器本機。
 
 ---
 
@@ -31,12 +31,13 @@ gc_live_pwa/
 │   ├── sw.js
 │   ├── styles/main.css
 │   ├── vendor/                            # 離線 Plotly.js 與 ExcelJS
-│   ├── assets/                            # 去敏預設校正檔與 Excel 範本 Base64
+│   ├── assets/                            # 去敏預設校正檔、Excel 範本 Base64 與 Google OAuth 公開 Client ID
 │   └── js/
 │       ├── calcEngine.js
 │       ├── agilentParser.js
 │       ├── exportEngine.js
 │       ├── chartRenderer.js
+│       ├── googleDriveSync.js             # 最小權限 Google Drive 手動雙向同步與雲端匯出
 │       ├── adapters/                      # Phase 1 BrowserLocalAdapter & Phase 2 PythonApiAdapter
 │       └── app.js
 ├── scripts/                               # 靜態伺服器與同步維護腳本

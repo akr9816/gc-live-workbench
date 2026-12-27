@@ -1,11 +1,25 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$TargetDir
+    [string]$TargetDir = ""
 )
 
 $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Path $PSScriptRoot -Parent
+
+if ([string]::IsNullOrWhiteSpace($TargetDir)) {
+    if (-not [string]::IsNullOrWhiteSpace($env:GC_LIVE_SYNC_TARGET)) {
+        $TargetDir = $env:GC_LIVE_SYNC_TARGET.Trim()
+    } else {
+        $localCfg = Join-Path $PSScriptRoot "sync_target.local.txt"
+        if (Test-Path $localCfg) {
+            $TargetDir = (Get-Content -Path $localCfg -Encoding UTF8 | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -First 1).Trim()
+        }
+    }
+}
+
+if ([string]::IsNullOrWhiteSpace($TargetDir)) {
+    throw "TargetDir is required. Pass -TargetDir <path>, set GC_LIVE_SYNC_TARGET, or configure scripts/sync_target.local.txt."
+}
 
 New-Item -ItemType Directory -Path $TargetDir -Force | Out-Null
 
@@ -18,6 +32,7 @@ foreach ($item in $items) {
         if (Test-Path $srcPath -PathType Container) {
             if (Test-Path $dstPath) { Remove-Item -Path $dstPath -Recurse -Force }
             Copy-Item -Path $srcPath -Destination $dstPath -Recurse -Force
+            Get-ChildItem -Path $dstPath -Filter "*.local.txt" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
         } else {
             Copy-Item -Path $srcPath -Destination $dstPath -Force
         }
