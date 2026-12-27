@@ -66,8 +66,9 @@ body {
 
 .brand-meta {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px 8px;
   margin-top: 2px;
 }
 
@@ -391,6 +392,13 @@ textarea {
 .badge-info {
   background: #1e3a8a;
   color: #bfdbfe;
+}
+
+.badge-version {
+  background: #334155;
+  color: #f1f5f9;
+  border: 1px solid #475569;
+  font-variant-numeric: tabular-nums;
 }
 
 .badge-python {

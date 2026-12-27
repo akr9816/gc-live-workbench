@@ -1,6 +1,8 @@
 (function () {
   "use strict";
 
+  const APP_VERSION = "v1.1.3";
+
   const CalcEngine = window.GCCalcEngine;
   const AgilentParser = window.GCAgilentParser;
   const ExportEngine = window.GCExportEngine;
@@ -1326,6 +1328,12 @@
       "serviceWorker" in navigator &&
       (window.location.protocol === "https:" || window.location.protocol === "http:")
     ) {
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener("controllerchange", function () {
+        if (hadController) {
+          showToast("偵測到新版 App，請重新整理頁面套用更新");
+        }
+      });
       navigator.serviceWorker.register("./sw.js").catch(function () {
         // Ignore registration error in restricted preview contexts
       });
@@ -1333,6 +1341,11 @@
   }
 
   window.addEventListener("DOMContentLoaded", async function () {
+    const verEl = $("app-version-badge");
+    if (verEl) {
+      verEl.textContent = APP_VERSION;
+      verEl.title = `目前前端版本：${APP_VERSION}`;
+    }
     bindEvents();
     await initializeWithAdapter();
     registerServiceWorker();
