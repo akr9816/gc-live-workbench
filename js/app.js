@@ -8,10 +8,12 @@
   const AdapterInterface = window.GCAdapterInterface;
   const BrowserLocalAdapter = window.GCBrowserLocalAdapter;
   const PythonApiAdapter = window.GCPythonApiAdapter;
+  const GoogleDriveSync = window.GCGoogleDriveSync;
 
   const state = {
     adapterConfig: AdapterInterface.loadAdapterConfig(),
     adapter: null,
+    gdrive: GoogleDriveSync ? new GoogleDriveSync.GoogleDriveSyncClient() : null,
     calibrations: [],
     runs: [],
     currentRun: null,
@@ -98,6 +100,40 @@
     } else {
       badge.textContent = "階段一：離線 PWA";
       badge.className = "badge badge-info";
+    }
+  }
+
+  function renderGDriveStatus(customMsg) {
+    if (!state.gdrive) return;
+    const pill = $("gdrive-status-pill");
+    const msgEl = $("gdrive-sync-msg");
+    const btnIn = $("btn-gdrive-signin");
+    const btnOut = $("btn-gdrive-signout");
+
+    if (state.gdrive.isSignedIn()) {
+      const email =
+        (state.gdrive.userInfo && (state.gdrive.userInfo.emailAddress || state.gdrive.userInfo.displayName)) ||
+        "已登入";
+      pill.textContent = `Google Drive：${email}`;
+      pill.className = "pill pill-ok";
+      btnIn.textContent = "重新授權";
+      btnIn.className = "btn btn-ghost btn-xs";
+      btnOut.hidden = false;
+    } else {
+      pill.textContent = "Google Drive：未登入";
+      pill.className = "pill";
+      btnIn.textContent = "登入 Google";
+      btnIn.className = "btn btn-primary btn-xs";
+      btnOut.hidden = true;
+    }
+    if (customMsg) msgEl.textContent = customMsg;
+  }
+
+  async function ensureGDriveSignedIn() {
+    if (!state.gdrive) throw new Error("Google Drive 同步模組未載入");
+    if (!state.gdrive.isSignedIn()) {
+      await state.gdrive.signIn("");
+      renderGDriveStatus("已完成 Google 授權，可手動上傳、拉取或匯出至 GC_Live_Sync");
     }
   }
 
@@ -984,13 +1020,172 @@
       e.target.value = "";
     });
 
-    // Settings Modal (Phase 2 backend + RT profile)
+    // Settings Modal (Phase 2 backend + RT profile + Google Drive Client ID)
     $("btn-open-settings").addEventListener("click", function () {
       $("adapter-mode-select").value = state.adapterConfig.mode;
       $("adapter-api-url").value = state.adapterConfig.apiBaseUrl;
       $("backend-status-msg").textContent = "";
+      if (GoogleDriveSync && $("gdrive-client-id")) {
+        $("gdrive-client-id").value = GoogleDriveSync.getConfiguredClientId();
+        $("gdrive-cfg-msg").textContent = "";
+      }
       renderRtProfileTable();
       $("modal-settings").showModal();
+    });
+
+    if ($("btn-save-gdrive-cfg")) {
+      $("btn-save-gdrive-cfg").addEventListener("click", function () {
+        GoogleDriveSync.setConfiguredClientId($("gdrive-client-id").value);
+        $("gdrive-cfg-msg").textContent = "已儲存 Google OAuth Client ID";
+        showToast("已更新 Google OAuth Client ID");
+      });
+    }
+
+    if ($("btn-reset-gdrive-cfg")) {
+      $("btn-reset-gdrive-cfg").addEventListener("click", function () {
+        GoogleDriveSync.setConfiguredClientId("");
+        $("gdrive-client-id").value = GoogleDriveSync.getConfiguredClientId();
+        $("gdrive-cfg-msg").textContent = "已還原內建預設 Client ID";
+      });
+    }
+
+    // Google Drive Manual Sync Controls
+    $("btn-gdrive-signin").addEventListener("click", async function () {
+      try {
+        $("btn-gdrive-signin").disabled = true;
+        await state.gdrive.signIn("select_account");
+        renderGDriveStatus("已完成 Google 授權，可手動點擊「上傳至雲端」或「從雲端拉取」");
+        showToast("Google Drive 登入成功");
+      } catch (err) {
+        renderGDriveStatus(`授權失敗：${err.message}`);
+        showToast(err.message);
+      } finally {
+        $("btn-gdrive-signin").disabled = false;
+      }
+    });
+
+    $("btn-gdrive-signout").addEventListener("click", function () {
+      state.gdrive.signOut();
+      renderGDriveStatus("已登出 Google Drive（本機草稿仍保留於瀏覽器）");
+      showToast("已登出 Google Drive");
+    });
+
+    $("btn-gdrive-push").addEventListener("click", async function () {
+      const btn = $("btn-gdrive-push");
+      try {
+        btn.disabled = true;
+        btn.textContent = "上傳中...";
+        await ensureGDriveSignedIn();
+        await persistCurrentRun();
+        const res = await state.gdrive.pushAll({
+          runs: state.runs,
+          calibrations: state.calibrations,
+          rtProfile: state.rtProfile,
+        });
+        const nowStr = new Date().toTimeString().slice(0, 8);
+        const conflictNote =
+          res.skippedConflicts.length > 0
+            ? `；略過 ${res.skippedConflicts.length} 筆雲端較新衝突（請先拉取）`
+            : "";
+        const summary = `已於 ${nowStr} 上傳 ${res.uploadedRuns.length} 筆草稿與 ${res.customCalibCount} 組校正檔至 ${res.folderName}${conflictNote}`;
+        renderGDriveStatus(summary);
+        showToast(res.skippedConflicts.length > 0 ? "上傳完成（偵測到雲端衝突，請先拉取）" : "已上傳至 Google Drive");
+      } catch (err) {
+        renderGDriveStatus(`上傳失敗：${err.message}`);
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "上傳至雲端";
+      }
+    });
+
+    $("btn-gdrive-pull").addEventListener("click", async function () {
+      const btn = $("btn-gdrive-pull");
+      try {
+        btn.disabled = true;
+        btn.textContent = "拉取中...";
+        await ensureGDriveSignedIn();
+        const res = await state.gdrive.pullAll({
+          runs: state.runs,
+          calibrations: state.calibrations,
+          rtProfile: state.rtProfile,
+        });
+
+        for (let i = 0; i < res.runsToSave.length; i += 1) {
+          await state.adapter.saveRun(res.runsToSave[i]);
+        }
+        for (let i = 0; i < res.pulledCalibrations.length; i += 1) {
+          try {
+            await state.adapter.saveCalibration(res.pulledCalibrations[i]);
+          } catch (_) {
+            // Skip locked baseline if encountered
+          }
+        }
+        if (res.pulledRtProfile) {
+          state.rtProfile = await state.adapter.saveRtProfile(
+            Object.assign({}, AgilentParser.DEFAULT_RT_PROFILE, state.rtProfile, res.pulledRtProfile)
+          );
+        }
+
+        state.calibrations = await state.adapter.listCalibrations();
+        state.runs = await state.adapter.listRuns();
+        const refreshedCurrent = state.runs.find(function (r) {
+          return state.currentRun && r.run_id === state.currentRun.run_id;
+        });
+        state.currentRun = refreshedCurrent || state.runs[0] || createEmptyRun(state.calibrations[0].calibration_id);
+
+        renderRunSelector();
+        syncFormFromCurrentRun();
+        recalculateAndRender();
+
+        const nowStr = new Date().toTimeString().slice(0, 8);
+        const conflictNote =
+          res.conflictCopies.length > 0
+            ? `；偵測 ${res.conflictCopies.length} 筆衝突已另存 _cloud_conflict 副本`
+            : "";
+        const summary = `已於 ${nowStr} 拉取完成：新增 ${res.addedRuns.length} 筆、更新 ${res.updatedRuns.length} 筆、校正檔 ${res.pulledCalibrations.length} 組${conflictNote}`;
+        renderGDriveStatus(summary);
+        showToast("已從 Google Drive 拉取最新數據");
+      } catch (err) {
+        renderGDriveStatus(`拉取失敗：${err.message}`);
+        showToast(err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "從雲端拉取";
+      }
+    });
+
+    $("btn-export-gdrive").addEventListener("click", async function () {
+      const btn = $("btn-export-gdrive");
+      const fb = $("export-feedback");
+      fb.hidden = true;
+      fb.className = "feedback-msg";
+      try {
+        btn.disabled = true;
+        btn.textContent = "匯出至雲端中...";
+        await ensureGDriveSignedIn();
+        const calib = getActiveCalibration();
+        const result = await state.gdrive.exportBundleToDrive(state.currentRun, calib, state.lastCalc, {
+          targets: {
+            xlsx: $("exp-xlsx").checked,
+            csv: $("exp-csv").checked,
+            md: $("exp-md").checked,
+          },
+          versionSuffix: $("exp-suffix").value.trim(),
+        });
+        fb.textContent = `已匯出至 Google Drive：${(result.files || []).join("、")}`;
+        fb.hidden = false;
+        renderGDriveStatus(`成品已匯出至 ${result.files.join("、")}`);
+        showToast("已匯出實驗包至 Google Drive");
+      } catch (err) {
+        fb.textContent = err.message;
+        fb.className = "feedback-msg error";
+        fb.hidden = false;
+        showToast("雲端匯出失敗，請查看下方訊息");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "匯出至 Google Drive (exports)";
+      }
     });
 
     $("btn-test-backend").addEventListener("click", async function () {
@@ -1106,6 +1301,7 @@
     }
 
     renderModeBadge();
+    renderGDriveStatus();
     state.calibrations = await state.adapter.listCalibrations();
     state.rtProfile = await state.adapter.getRtProfile();
     state.runs = await state.adapter.listRuns();
